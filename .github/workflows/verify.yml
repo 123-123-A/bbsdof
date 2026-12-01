@@ -1,0 +1,72 @@
+name: Verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  module-layout:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [bbs-dof-1.21.11, bbs-dof-1.21.1, bbs-dof-1.20.1]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Required files
+        run: |
+          set -e
+          m="${{ matrix.module }}"
+          for f in build.gradle gradle.properties settings.gradle gradlew gradlew.bat \
+                   gradle/wrapper/gradle-wrapper.jar gradle/wrapper/gradle-wrapper.properties \
+                   src/main/resources/fabric.mod.json src/main/resources/bbsdof.mixins.json \
+                   src/main/resources/icon.png; do
+            if [ ! -f "$m/$f" ]; then
+              echo "::error file=$m/$f::missing required file"
+              exit 1
+            fi
+          done
+          echo "required files OK in $m"
+
+      - name: Validate fabric.mod.json
+        env:
+          MODULE: ${{ matrix.module }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          m = os.environ["MODULE"]
+          p = os.path.join(m, "src/main/resources/fabric.mod.json")
+          d = json.load(open(p, encoding="utf-8"))
+          errs = []
+          if d.get("id") != "bbsdof":
+              errs.append("id=%r" % d.get("id"))
+          if d.get("environment") != "client":
+              errs.append("environment=%r" % d.get("environment"))
+          if d.get("license") != "MIT":
+              errs.append("license=%r" % d.get("license"))
+          if errs:
+              print("::error::" + "; ".join(errs))
+              sys.exit(1)
+          print("fabric.mod.json OK")
+          PY
+
+  version-lockstep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: mod_version must be identical across modules
+        run: |
+          vals=$(grep -h '^mod_version=' bbs-dof-*/gradle.properties | cut -d= -f2 | sort -u)
+          echo "mod_version values:"
+          echo "$vals"
+          if [ "$(echo "$vals" | wc -l)" -ne 1 ] || [ -z "$vals" ]; then
+            echo "::error::mod_version differs across modules"
+            exit 1
+          fi
