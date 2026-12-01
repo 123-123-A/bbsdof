@@ -1,0 +1,29 @@
+{
+	"schemaVersion": 1,
+	"id": "bbsdof",
+	"version": "${version}",
+	"name": "BBS dof Addon",
+	"icon": "icon.png",
+	"description": "Adds a depth of field panel to BBS FS camera clips, with a built-in post-processing pass that works without shaders.",
+	"authors": [
+		"BBSDof"
+	],
+	"license": "MIT",
+	"environment": "client",
+	"entrypoints": {
+		"bbs-addon": [
+			"com.bbsdof.BBSDofAddon"
+		],
+		"bbs-client-addon": [
+			"com.bbsdof.client.BBSDofClientAddon"
+		]
+	},
+	"mixins": [
+		"bbsdof.mixins.json"
+	],
+	"depends": {
+		"bbs": ">=2.7-1.21.11",
+		"minecraft": "~1.21.11",
+		"fabricloader": ">=0.19.0"
+	}
+}
