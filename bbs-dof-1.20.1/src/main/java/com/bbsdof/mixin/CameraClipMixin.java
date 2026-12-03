@@ -26,6 +26,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(CameraClip.class)
 public abstract class CameraClipMixin implements IDofClip
 {
+    /* Reused so binding the tilt band does not allocate every frame. The
+     * render thread is the only caller. */
+    private static final float[] TILT_CORNERS = new float[8];
+
     @Inject(method = "<init>", at = @At("RETURN"))
     private void bbsdof$addValues(CallbackInfo ci)
     {
@@ -50,6 +54,24 @@ public abstract class CameraClipMixin implements IDofClip
         group.add(new ValueFloat(DofValues.POINT_Y, 0F, DofValues.WORLD_MIN, DofValues.WORLD_MAX));
         group.add(new ValueFloat(DofValues.POINT_Z, 0F, DofValues.WORLD_MIN, DofValues.WORLD_MAX));
         group.add(new ValueString(DofValues.ENTITY_ID, DofValues.DEFAULT_ENTITY_ID));
+
+        group.add(new ValueBoolean(DofValues.TILT, false));
+        group.add(new ValueInt(DofValues.TILT_MODE, DofValues.DEFAULT_TILT_MODE, DofValues.TILT_MODE_BAND, DofValues.TILT_MODE_LAST));
+        group.add(new ValueFloat(DofValues.TILT_OFFSET, DofValues.DEFAULT_TILT_OFFSET, DofValues.TILT_OFFSET_MIN, DofValues.TILT_OFFSET_MAX));
+        group.add(new ValueBoolean(DofValues.TILT_SHIFT, false));
+        group.add(new ValueBoolean(DofValues.TILT_FOCUS, true));
+        group.add(new ValueBoolean(DofValues.TILT_SHOW, true));
+        group.add(new ValueFloat(DofValues.TILT_SHIFT_X, 0F, DofValues.TILT_SHIFT_MIN, DofValues.TILT_SHIFT_MAX));
+        group.add(new ValueFloat(DofValues.TILT_SHIFT_Y, 0F, DofValues.TILT_SHIFT_MIN, DofValues.TILT_SHIFT_MAX));
+        group.add(new ValueFloat(DofValues.TILT_ANGLE, DofValues.DEFAULT_TILT_ANGLE, DofValues.TILT_ANGLE_MIN, DofValues.TILT_ANGLE_MAX));
+        group.add(new ValueFloat(DofValues.TILT_X0, DofValues.DEFAULT_TILT_X0, DofValues.POINT_MIN, DofValues.POINT_MAX));
+        group.add(new ValueFloat(DofValues.TILT_Y0, DofValues.DEFAULT_TILT_Y0, DofValues.POINT_MIN, DofValues.POINT_MAX));
+        group.add(new ValueFloat(DofValues.TILT_X1, DofValues.DEFAULT_TILT_X1, DofValues.POINT_MIN, DofValues.POINT_MAX));
+        group.add(new ValueFloat(DofValues.TILT_Y1, DofValues.DEFAULT_TILT_Y1, DofValues.POINT_MIN, DofValues.POINT_MAX));
+        group.add(new ValueFloat(DofValues.TILT_X2, DofValues.DEFAULT_TILT_X2, DofValues.POINT_MIN, DofValues.POINT_MAX));
+        group.add(new ValueFloat(DofValues.TILT_Y2, DofValues.DEFAULT_TILT_Y2, DofValues.POINT_MIN, DofValues.POINT_MAX));
+        group.add(new ValueFloat(DofValues.TILT_X3, DofValues.DEFAULT_TILT_X3, DofValues.POINT_MIN, DofValues.POINT_MAX));
+        group.add(new ValueFloat(DofValues.TILT_Y3, DofValues.DEFAULT_TILT_Y3, DofValues.POINT_MIN, DofValues.POINT_MAX));
 
         /* The keyframe tracks live in their own group, as a direct child of the
          * clip — that is where the keyframe editor looks for them. */
@@ -89,8 +111,16 @@ public abstract class CameraClipMixin implements IDofClip
             samples = tracks.samples(tick, samples);
             distance = tracks.focusDistance(tick, distance);
             speed = tracks.focusSpeed(tick, speed);
-            mode = tracks.focusMode(tick, mode);
         }
+
+        TILT_CORNERS[0] = this.dofTiltX0().get();
+        TILT_CORNERS[1] = this.dofTiltY0().get();
+        TILT_CORNERS[2] = this.dofTiltX1().get();
+        TILT_CORNERS[3] = this.dofTiltY1().get();
+        TILT_CORNERS[4] = this.dofTiltX2().get();
+        TILT_CORNERS[5] = this.dofTiltY2().get();
+        TILT_CORNERS[6] = this.dofTiltX3().get();
+        TILT_CORNERS[7] = this.dofTiltY3().get();
 
         DofState.bind(
             clip,
@@ -107,7 +137,17 @@ public abstract class CameraClipMixin implements IDofClip
             this.dofPointX().get(),
             this.dofPointY().get(),
             this.dofPointZ().get(),
-            this.dofEntityId().get()
+            this.dofEntityId().get(),
+            this.dofTilt().get(),
+            this.dofTiltMode().get(),
+            this.dofTiltOffset().get(),
+            this.dofTiltShift().get(),
+            this.dofTiltFocus().get(),
+            this.dofTiltShow().get(),
+            this.dofTiltShiftX().get(),
+            this.dofTiltShiftY().get(),
+            this.dofTiltAngle().get(),
+            TILT_CORNERS
         );
     }
 
@@ -199,5 +239,107 @@ public abstract class CameraClipMixin implements IDofClip
     public DofTracks dofTracks()
     {
         return (DofTracks) ((ValueGroup) (Object) this).get(DofValues.TRACKS);
+    }
+
+    @Override
+    public ValueBoolean dofTilt()
+    {
+        return (ValueBoolean) ((ValueGroup) (Object) this).get(DofValues.TILT);
+    }
+
+    @Override
+    public ValueInt dofTiltMode()
+    {
+        return (ValueInt) ((ValueGroup) (Object) this).get(DofValues.TILT_MODE);
+    }
+
+    @Override
+    public ValueFloat dofTiltOffset()
+    {
+        return (ValueFloat) ((ValueGroup) (Object) this).get(DofValues.TILT_OFFSET);
+    }
+
+    @Override
+    public ValueBoolean dofTiltShift()
+    {
+        return (ValueBoolean) ((ValueGroup) (Object) this).get(DofValues.TILT_SHIFT);
+    }
+
+    @Override
+    public ValueBoolean dofTiltFocus()
+    {
+        return (ValueBoolean) ((ValueGroup) (Object) this).get(DofValues.TILT_FOCUS);
+    }
+
+    @Override
+    public ValueBoolean dofTiltShow()
+    {
+        return (ValueBoolean) ((ValueGroup) (Object) this).get(DofValues.TILT_SHOW);
+    }
+
+    @Override
+    public ValueFloat dofTiltShiftX()
+    {
+        return (ValueFloat) ((ValueGroup) (Object) this).get(DofValues.TILT_SHIFT_X);
+    }
+
+    @Override
+    public ValueFloat dofTiltShiftY()
+    {
+        return (ValueFloat) ((ValueGroup) (Object) this).get(DofValues.TILT_SHIFT_Y);
+    }
+
+    @Override
+    public ValueFloat dofTiltAngle()
+    {
+        return (ValueFloat) ((ValueGroup) (Object) this).get(DofValues.TILT_ANGLE);
+    }
+
+    @Override
+    public ValueFloat dofTiltX0()
+    {
+        return (ValueFloat) ((ValueGroup) (Object) this).get(DofValues.TILT_X0);
+    }
+
+    @Override
+    public ValueFloat dofTiltY0()
+    {
+        return (ValueFloat) ((ValueGroup) (Object) this).get(DofValues.TILT_Y0);
+    }
+
+    @Override
+    public ValueFloat dofTiltX1()
+    {
+        return (ValueFloat) ((ValueGroup) (Object) this).get(DofValues.TILT_X1);
+    }
+
+    @Override
+    public ValueFloat dofTiltY1()
+    {
+        return (ValueFloat) ((ValueGroup) (Object) this).get(DofValues.TILT_Y1);
+    }
+
+    @Override
+    public ValueFloat dofTiltX2()
+    {
+        return (ValueFloat) ((ValueGroup) (Object) this).get(DofValues.TILT_X2);
+    }
+
+    @Override
+    public ValueFloat dofTiltY2()
+    {
+        return (ValueFloat) ((ValueGroup) (Object) this).get(DofValues.TILT_Y2);
+    }
+
+    @Override
+    public ValueFloat dofTiltX3()
+    {
+        return (ValueFloat) ((ValueGroup) (Object) this).get(DofValues.TILT_X3);
+    }
+
+    @Override
+    public ValueFloat dofTiltY3()
+    {
+        return (ValueFloat) ((ValueGroup) (Object) this).get(DofValues.TILT_Y3);
     }
 }

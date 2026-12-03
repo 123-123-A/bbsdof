@@ -50,6 +50,39 @@ public class DofKeys
     public static final IKey SAMPLES = L10n.lang("bbsdof.ui.dof.samples");
     public static final IKey SAMPLES_TOOLTIP = L10n.lang("bbsdof.ui.dof.samples.tooltip");
 
+    public static final IKey TILT = L10n.lang("bbsdof.ui.dof.tilt");
+    public static final IKey TILT_TOOLTIP = L10n.lang("bbsdof.ui.dof.tilt.tooltip");
+    public static final IKey TILT_SECTION = L10n.lang("bbsdof.ui.dof.tilt.section");
+    public static final IKey TILT_SECTION_TOOLTIP = L10n.lang("bbsdof.ui.dof.tilt.section.tooltip");
+
+    public static final IKey TILT_MODE = L10n.lang("bbsdof.ui.dof.tilt.mode");
+    public static final IKey TILT_MODE_TOOLTIP = L10n.lang("bbsdof.ui.dof.tilt.mode.tooltip");
+    public static final IKey TILT_MODE_BAND = L10n.lang("bbsdof.ui.dof.tilt.mode.band");
+    public static final IKey TILT_MODE_AXIS = L10n.lang("bbsdof.ui.dof.tilt.mode.axis");
+    public static final IKey TILT_MODE_INVERSE = L10n.lang("bbsdof.ui.dof.tilt.mode.inverse");
+    public static final IKey TILT_MODE_RECT = L10n.lang("bbsdof.ui.dof.tilt.mode.rect");
+
+    public static final IKey TILT_OFFSET = L10n.lang("bbsdof.ui.dof.tilt.offset");
+    public static final IKey TILT_OFFSET_TOOLTIP = L10n.lang("bbsdof.ui.dof.tilt.offset.tooltip");
+
+    public static final IKey TILT_SHIFT = L10n.lang("bbsdof.ui.dof.tilt.shift");
+    public static final IKey TILT_SHIFT_TOOLTIP = L10n.lang("bbsdof.ui.dof.tilt.shift.tooltip");
+
+    public static final IKey TILT_SHIFT_X = L10n.lang("bbsdof.ui.dof.tilt.shift_x");
+    public static final IKey TILT_SHIFT_X_TOOLTIP = L10n.lang("bbsdof.ui.dof.tilt.shift_x.tooltip");
+
+    public static final IKey TILT_SHIFT_Y = L10n.lang("bbsdof.ui.dof.tilt.shift_y");
+    public static final IKey TILT_SHIFT_Y_TOOLTIP = L10n.lang("bbsdof.ui.dof.tilt.shift_y.tooltip");
+
+    public static final IKey TILT_ANGLE = L10n.lang("bbsdof.ui.dof.tilt.angle");
+    public static final IKey TILT_ANGLE_TOOLTIP = L10n.lang("bbsdof.ui.dof.tilt.angle.tooltip");
+
+    public static final IKey TILT_FOCUS = L10n.lang("bbsdof.ui.dof.tilt.focus");
+    public static final IKey TILT_FOCUS_TOOLTIP = L10n.lang("bbsdof.ui.dof.tilt.focus.tooltip");
+
+    public static final IKey TILT_SHOW = L10n.lang("bbsdof.ui.dof.tilt.show");
+    public static final IKey TILT_SHOW_TOOLTIP = L10n.lang("bbsdof.ui.dof.tilt.show.tooltip");
+
     public static final IKey TRACKS = L10n.lang("bbsdof.ui.dof.tracks");
     public static final IKey TRACKS_TOOLTIP = L10n.lang("bbsdof.ui.dof.tracks.tooltip");
 
@@ -57,6 +90,5 @@ public class DofKeys
     public static final IKey TRACK_BLUR = L10n.lang("bbsdof.ui.dof.track.blur");
     public static final IKey TRACK_SAMPLES = L10n.lang("bbsdof.ui.dof.track.samples");
     public static final IKey TRACK_FOCUS_DISTANCE = L10n.lang("bbsdof.ui.dof.track.focus_distance");
-    public static final IKey TRACK_FOCUS_MODE = L10n.lang("bbsdof.ui.dof.track.focus_mode");
     public static final IKey TRACK_FOCUS_SPEED = L10n.lang("bbsdof.ui.dof.track.focus_speed");
 }

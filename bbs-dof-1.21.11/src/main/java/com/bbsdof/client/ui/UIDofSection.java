@@ -53,6 +53,28 @@ public class UIDofSection extends UISection
     private final IDofClip dof;
     private final IUIClipsDelegate editor;
 
+    /** The tilt-shift controls, folded out under the tilt toggle. */
+    private final UISection tiltSection;
+    /** Remembers the last state so opening the toggle expands the section once. */
+    private boolean tiltWasOn;
+
+    /* Tilt widgets whose visibility depends on the chosen mode: the rectangle
+     * mode is the no-frills one and hides every parameter it ignores. */
+    private UICirculate tiltModeControl;
+    private UIElement tiltOffsetRow;
+    private UIElement tiltAngleRow;
+    private UIToggle tiltShiftToggle;
+    private UIElement tiltShiftXRow;
+    private UIElement tiltShiftYRow;
+    private UIToggle tiltFocusToggle;
+
+    /* Focus controls that the auxiliary frame mode ignores. */
+    private UIElement focusModeRow;
+    private UIElement distanceRow;
+    private UIElement focusSpeedRow;
+    private UIElement blurRow;
+    private UIToggle pointTrackToggle;
+
     /** The fold-out list of films' actors, under the tracking toggle. */
     private final UISection entitySection;
     private final UIEntityList entityList;
@@ -78,6 +100,125 @@ public class UIDofSection extends UISection
             editor.editMultiple(dof.dofEnabled(), (value) -> value.set(toggle.getValue())));
         enabled.valueBinding(() -> enabled.setValue(dof.dofEnabled().get()));
         enabled.tooltip(DofKeys.ENABLED_TOOLTIP);
+
+        /* Tilt-shift. The slider toggle is the module's on/off switch; turning
+         * it on unfolds the details right below, and the band itself is drawn
+         * and dragged on the preview instead of being entered as numbers. */
+        this.tiltSection = new UISection(DofKeys.TILT_SECTION);
+        this.tiltSection.tooltip(DofKeys.TILT_SECTION_TOOLTIP);
+
+        UIToggle tilt = new UIToggle(DofKeys.TILT, (toggle) ->
+        {
+            editor.editMultiple(dof.dofTilt(), (value) -> value.set(toggle.getValue()));
+
+            this.tiltSection.setVisible(toggle.getValue());
+
+            if (toggle.getValue())
+            {
+                this.tiltSection.setExpanded(true);
+            }
+        });
+        tilt.tooltip(DofKeys.TILT_TOOLTIP);
+
+        this.tiltModeControl = new UICirculate((circulate) ->
+        {
+            editor.editMultiple(dof.dofTiltMode(), (property) -> property.set(circulate.getValue()));
+            this.bbsdof$applyTiltVisibility();
+        });
+        this.tiltModeControl.addLabel(DofKeys.TILT_MODE_BAND);
+        this.tiltModeControl.addLabel(DofKeys.TILT_MODE_AXIS);
+        this.tiltModeControl.addLabel(DofKeys.TILT_MODE_INVERSE);
+        this.tiltModeControl.addLabel(DofKeys.TILT_MODE_RECT);
+        this.tiltModeControl.tooltip(DofKeys.TILT_MODE_TOOLTIP);
+
+        UITrackpad tiltOffset = new UITrackpad((value) ->
+            editor.editMultiple(dof.dofTiltOffset(), (property) -> property.set(value.floatValue())));
+        tiltOffset.limit(DofValues.TILT_OFFSET_MIN, DofValues.TILT_OFFSET_MAX);
+        tiltOffset.valueBinding(() -> tiltOffset.setValue(dof.dofTiltOffset().get()));
+        tiltOffset.tooltip(DofKeys.TILT_OFFSET_TOOLTIP);
+
+        UITrackpad tiltAngle = new UITrackpad((value) ->
+            editor.editMultiple(dof.dofTiltAngle(), (property) -> property.set(value.floatValue())));
+        tiltAngle.limit(DofValues.TILT_ANGLE_MIN, DofValues.TILT_ANGLE_MAX);
+        tiltAngle.valueBinding(() -> tiltAngle.setValue(dof.dofTiltAngle().get()));
+        tiltAngle.tooltip(DofKeys.TILT_ANGLE_TOOLTIP);
+
+        UITrackpad tiltShiftX = new UITrackpad((value) ->
+            editor.editMultiple(dof.dofTiltShiftX(), (property) -> property.set(value.floatValue())));
+        tiltShiftX.limit(DofValues.TILT_SHIFT_MIN, DofValues.TILT_SHIFT_MAX);
+        tiltShiftX.valueBinding(() -> tiltShiftX.setValue(dof.dofTiltShiftX().get()));
+        tiltShiftX.tooltip(DofKeys.TILT_SHIFT_X_TOOLTIP);
+
+        UITrackpad tiltShiftY = new UITrackpad((value) ->
+            editor.editMultiple(dof.dofTiltShiftY(), (property) -> property.set(value.floatValue())));
+        tiltShiftY.limit(DofValues.TILT_SHIFT_MIN, DofValues.TILT_SHIFT_MAX);
+        tiltShiftY.valueBinding(() -> tiltShiftY.setValue(dof.dofTiltShiftY().get()));
+        tiltShiftY.tooltip(DofKeys.TILT_SHIFT_Y_TOOLTIP);
+
+        this.tiltOffsetRow = UI.labelRow(DofKeys.TILT_OFFSET, CONTROL_WIDTH, tiltOffset);
+        this.tiltAngleRow = UI.labelRow(DofKeys.TILT_ANGLE, CONTROL_WIDTH, tiltAngle);
+        this.tiltShiftXRow = UI.labelRow(DofKeys.TILT_SHIFT_X, CONTROL_WIDTH, tiltShiftX);
+        this.tiltShiftYRow = UI.labelRow(DofKeys.TILT_SHIFT_Y, CONTROL_WIDTH, tiltShiftY);
+
+        this.tiltShiftToggle = new UIToggle(DofKeys.TILT_SHIFT, (toggle) ->
+        {
+            editor.editMultiple(dof.dofTiltShift(), (value) -> value.set(toggle.getValue()));
+            this.bbsdof$applyTiltVisibility();
+        });
+        this.tiltShiftToggle.tooltip(DofKeys.TILT_SHIFT_TOOLTIP);
+
+        this.tiltFocusToggle = new UIToggle(DofKeys.TILT_FOCUS, (toggle) ->
+            editor.editMultiple(dof.dofTiltFocus(), (value) -> value.set(toggle.getValue())));
+        this.tiltFocusToggle.tooltip(DofKeys.TILT_FOCUS_TOOLTIP);
+
+        UIToggle tiltShow = new UIToggle(DofKeys.TILT_SHOW, (toggle) ->
+            editor.editMultiple(dof.dofTiltShow(), (value) -> value.set(toggle.getValue())));
+        tiltShow.tooltip(DofKeys.TILT_SHOW_TOOLTIP);
+
+        this.tiltSection.fields.add(
+            UI.labelRow(DofKeys.TILT_MODE, CONTROL_WIDTH, this.tiltModeControl),
+            this.tiltOffsetRow,
+            this.tiltAngleRow,
+            this.tiltShiftToggle,
+            this.tiltShiftXRow,
+            this.tiltShiftYRow,
+            this.tiltFocusToggle,
+            tiltShow
+        );
+
+        tilt.valueBinding(() ->
+        {
+            boolean on = dof.dofTilt().get();
+
+            tilt.setValue(on);
+            this.tiltSection.setVisible(on);
+
+            /* Expand once when the switch is turned on; afterwards the user can
+             * fold it away without it springing back every frame. */
+            if (on && !this.tiltWasOn)
+            {
+                this.tiltSection.setExpanded(true);
+            }
+
+            this.tiltWasOn = on;
+        });
+
+        this.tiltModeControl.valueBinding(() ->
+        {
+            this.tiltModeControl.setValue(Math.max(DofValues.TILT_MODE_BAND, Math.min(dof.dofTiltMode().get(), DofValues.TILT_MODE_LAST)));
+            this.bbsdof$applyTiltVisibility();
+        });
+        this.tiltShiftToggle.valueBinding(() ->
+        {
+            this.tiltShiftToggle.setValue(dof.dofTiltShift().get());
+            this.bbsdof$applyTiltVisibility();
+        });
+        this.tiltFocusToggle.valueBinding(() -> this.tiltFocusToggle.setValue(dof.dofTiltFocus().get()));
+        tiltShow.valueBinding(() -> tiltShow.setValue(dof.dofTiltShow().get()));
+
+        this.tiltWasOn = dof.dofTilt().get();
+        this.tiltSection.setVisible(this.tiltWasOn);
+        this.tiltSection.setExpanded(this.tiltWasOn);
 
         UICirculate focusMode = new UICirculate((circulate) ->
             editor.editMultiple(dof.dofFocusMode(), (property) -> property.set(circulate.getValue())));
@@ -124,6 +265,7 @@ public class UIDofSection extends UISection
             editor.editMultiple(dof.dofPointTrack(), (value) -> value.set(toggle.getValue())));
         pointTrack.valueBinding(() -> pointTrack.setValue(dof.dofPointTrack().get()));
         pointTrack.tooltip(DofKeys.POINT_TRACK_TOOLTIP);
+        this.pointTrackToggle = pointTrack;
 
         /* Under the tracking toggle: the actor the focus follows. Only replays that
          * carry a form are listed — a replay is what a player adds to a film, and
@@ -149,36 +291,35 @@ public class UIDofSection extends UISection
         this.lostLabel = new UILabel(DofKeys.ENTITY_LOST, Colors.opaque(Colors.RED));
         this.lostLabel.setVisible(false);
 
-        UIElement distanceRow = UI.labelRow(DofKeys.FOCUS_DISTANCE, CONTROL_WIDTH, focusDistance);
+        this.distanceRow = UI.labelRow(DofKeys.FOCUS_DISTANCE, CONTROL_WIDTH, focusDistance);
 
         focusMode.valueBinding(() ->
         {
-            int mode = Math.max(DofValues.MODE_MANUAL, Math.min(dof.dofFocusMode().get(), DofValues.MODE_LAST));
-
-            focusMode.setValue(mode);
-            /* Only manual focusing reads the distance, so hide the row while an
-             * automatic mode owns the focus instead of leaving a dead control. */
-            distanceRow.setVisible(mode == DofValues.MODE_MANUAL);
-            pointTrack.setVisible(mode == DofValues.MODE_POINT);
-
-            boolean tracking = mode == DofValues.MODE_POINT && dof.dofPointTrack().get();
-
-            this.entitySection.setVisible(tracking);
-            this.lostLabel.setVisible(tracking && !dof.dofEntityId().get().isEmpty() && DofState.entityLost);
+            focusMode.setValue(Math.max(DofValues.MODE_MANUAL, Math.min(dof.dofFocusMode().get(), DofValues.MODE_LAST)));
+            this.bbsdof$applyFocusVisibility();
         });
+
+        this.focusModeRow = UI.labelRow(DofKeys.FOCUS_MODE, CONTROL_WIDTH, focusMode);
+        this.focusSpeedRow = UI.labelRow(DofKeys.FOCUS_SPEED, CONTROL_WIDTH, focusSpeed);
+        this.blurRow = UI.labelRow(DofKeys.BLUR, CONTROL_WIDTH, blur);
 
         this.fields.add(
             enabled,
-            UI.labelRow(DofKeys.FOCUS_MODE, CONTROL_WIDTH, focusMode),
-            distanceRow,
+            tilt,
+            this.tiltSection,
+            this.focusModeRow,
+            this.distanceRow,
             pointTrack,
             this.entitySection,
             this.lostLabel,
-            UI.labelRow(DofKeys.FOCUS_SPEED, CONTROL_WIDTH, focusSpeed),
-            UI.labelRow(DofKeys.BLUR, CONTROL_WIDTH, blur),
+            this.focusSpeedRow,
+            this.blurRow,
             UI.labelRow(DofKeys.SAMPLES, CONTROL_WIDTH, samples),
             tracks
         );
+
+        this.bbsdof$applyTiltVisibility();
+        this.bbsdof$applyFocusVisibility();
     }
 
     @Override
@@ -190,6 +331,50 @@ public class UIDofSection extends UISection
         }
 
         super.render(context);
+    }
+
+    /**
+     * Shows only the controls the current tilt mode actually uses. The
+     * auxiliary frame is the simple one: no amount, no angle, no lens shift and
+     * no focus controls, just a box on the preview.
+     */
+    private void bbsdof$applyTiltVisibility()
+    {
+        boolean rect = this.dof.dofTiltMode().get() == DofValues.TILT_MODE_RECT;
+        boolean shift = this.dof.dofTiltShift().get();
+
+        this.tiltOffsetRow.setVisible(!rect);
+        this.tiltAngleRow.setVisible(!rect);
+        this.tiltShiftToggle.setVisible(!rect);
+        this.tiltShiftXRow.setVisible(!rect && shift);
+        this.tiltShiftYRow.setVisible(!rect && shift);
+        this.tiltFocusToggle.setVisible(!rect);
+
+        this.bbsdof$applyFocusVisibility();
+    }
+
+    /**
+     * The auxiliary frame keeps everything inside the box sharp on its own, so
+     * the focus mode, the easing speed and the blur amount would do nothing
+     * there. They are hidden in that mode to leave a single box to drag.
+     */
+    private void bbsdof$applyFocusVisibility()
+    {
+        int mode = Math.max(DofValues.MODE_MANUAL, Math.min(this.dof.dofFocusMode().get(), DofValues.MODE_LAST));
+        boolean focus = this.dof.dofTiltMode().get() != DofValues.TILT_MODE_RECT;
+
+        /* Only manual focusing reads the distance, so hide the row while an
+         * automatic mode owns the focus instead of leaving a dead control. */
+        this.focusModeRow.setVisible(focus);
+        this.distanceRow.setVisible(focus && mode == DofValues.MODE_MANUAL);
+        this.pointTrackToggle.setVisible(focus && mode == DofValues.MODE_POINT);
+        this.focusSpeedRow.setVisible(focus);
+        this.blurRow.setVisible(focus);
+
+        boolean tracking = focus && mode == DofValues.MODE_POINT && this.dof.dofPointTrack().get();
+
+        this.entitySection.setVisible(tracking);
+        this.lostLabel.setVisible(tracking && !this.dof.dofEntityId().get().isEmpty() && DofState.entityLost);
     }
 
     /**
@@ -304,7 +489,6 @@ public class UIDofSection extends UISection
         view.addSheet(new UIKeyframeSheet(DofValues.TRACK_SAMPLES, DofKeys.TRACK_SAMPLES, Colors.CYAN, tracks.samples, null));
         view.addSheet(new UIKeyframeSheet(DofValues.TRACK_FOCUS_DISTANCE, DofKeys.TRACK_FOCUS_DISTANCE, Colors.GREEN, tracks.focusDistance, null));
         view.addSheet(new UIKeyframeSheet(DofValues.TRACK_FOCUS_SPEED, DofKeys.TRACK_FOCUS_SPEED, Colors.BLUE, tracks.focusSpeed, null));
-        view.addSheet(new UIKeyframeSheet(DofValues.TRACK_FOCUS_MODE, DofKeys.TRACK_FOCUS_MODE, Colors.YELLOW, tracks.focusMode, null));
 
         editor.embedView(this.keyframes);
         view.resetView();

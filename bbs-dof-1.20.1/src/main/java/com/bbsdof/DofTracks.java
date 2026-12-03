@@ -23,7 +23,6 @@ public class DofTracks extends ValueGroup
     public final KeyframeChannel<Double> blur;
     public final KeyframeChannel<Double> samples;
     public final KeyframeChannel<Double> focusDistance;
-    public final KeyframeChannel<Double> focusMode;
     public final KeyframeChannel<Double> focusSpeed;
 
     public DofTracks()
@@ -33,7 +32,6 @@ public class DofTracks extends ValueGroup
         this.add(this.blur = new KeyframeChannel<>(DofValues.TRACK_BLUR, KeyframeFactories.DOUBLE));
         this.add(this.samples = new KeyframeChannel<>(DofValues.TRACK_SAMPLES, KeyframeFactories.DOUBLE));
         this.add(this.focusDistance = new KeyframeChannel<>(DofValues.TRACK_FOCUS_DISTANCE, KeyframeFactories.DOUBLE));
-        this.add(this.focusMode = new KeyframeChannel<>(DofValues.TRACK_FOCUS_MODE, KeyframeFactories.DOUBLE));
         this.add(this.focusSpeed = new KeyframeChannel<>(DofValues.TRACK_FOCUS_SPEED, KeyframeFactories.DOUBLE));
     }
 
@@ -62,17 +60,5 @@ public class DofTracks extends ValueGroup
     public float focusSpeed(float tick, float fallback)
     {
         return this.focusSpeed.isEmpty() ? fallback : this.focusSpeed.interpolate(tick).floatValue();
-    }
-
-    public int focusMode(float tick, int fallback)
-    {
-        if (this.focusMode.isEmpty())
-        {
-            return fallback;
-        }
-
-        int mode = (int) Math.round(this.focusMode.interpolate(tick));
-
-        return Math.max(DofValues.MODE_MANUAL, Math.min(mode, DofValues.MODE_LAST));
     }
 }

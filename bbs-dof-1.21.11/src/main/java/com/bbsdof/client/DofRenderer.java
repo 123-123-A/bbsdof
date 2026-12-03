@@ -86,6 +86,17 @@ public class DofRenderer
         "const float LENS_APERTURE = 0.024;",
         "const float SENSOR_HEIGHT = 0.024;",
         "",
+        "/* Tilt-shift. Declared here because every pass that measures a radius",
+        " * needs them: when uTilt is 1 the band decides the blur and the lens",
+        " * model is skipped entirely. */",
+        "uniform int uTilt;",
+        "uniform int uTiltMode;",
+        "uniform int uTiltFocus;",
+        "uniform float uTiltOffset;",
+        "uniform vec2 uTiltShift;",
+        "uniform float uTiltAngle;",
+        "uniform vec2 uTiltCorners[4];",
+        "",
         "float linearDepth(vec2 uv)",
         "{",
         "    float d = texture(uDepth, uv).r;",
@@ -108,8 +119,104 @@ public class DofRenderer
         "    float s = max(distance, 0.06);",
         "    float d = max(focus, 0.06);",
         "    float coc = LENS_APERTURE * LENS_FOCAL * abs(s - d) / (s * max(d - LENS_FOCAL, 0.001));",
+        "    float raw = coc / SENSOR_HEIGHT * uResolution.y * 0.5 * uBlur;",
         "",
-        "    return coc / SENSOR_HEIGHT * uResolution.y * 0.5 * uBlur;",
+        "    /* Soft knee instead of a hard clamp. A hard cap makes every distant",
+        "     * surface land on exactly the same radius, which is what turns a high",
+        "     * multiplier into one flat creamy wash; the knee still flattens out",
+        "     * but keeps the layers ordered. */",
+        "    return uMaxRadius * (1.0 - exp(-raw / uMaxRadius));",
+        "}",
+        "",
+        "/* Signed distance to a directed edge, positive on the inside of the",
+        " * quad whose corners run clockwise on screen. */",
+        "float edgeDistance(vec2 a, vec2 b, vec2 p)",
+        "{",
+        "    vec2 delta = b - a;",
+        "    float len = length(delta);",
+        "",
+        "    if (len < 1.0e-5)",
+        "    {",
+        "        return 0.0;",
+        "    }",
+        "",
+        "    vec2 dir = delta / len;",
+        "",
+        "    return dot(p - a, vec2(-dir.y, dir.x));",
+        "}",
+        "",
+        "/* Radius from the tilt band. The top edge and the bottom edge of the",
+        " * quad are the two borders of the strip, and the mode decides which side",
+        " * of them is sharp. No depth is involved: this is what makes the effect",
+        " * screen-space, like a real tilt-shift lens. */",
+        "float tiltBlur(vec2 uv)",
+        "{",
+        "    /* Rectangle mode always takes over; the other modes can be parked with",
+        "     * the focus toggle while the band is being placed. */",
+        "    if (uTiltFocus != 1 && uTiltMode != 3)",
+        "    {",
+        "        return 0.0;",
+        "    }",
+        "",
+        "    /* The corners come from the preview, whose v runs down from the top of",
+        "     * the picture, while the framebuffer texture's v runs up from the",
+        "     * bottom. Flip once here so the band and the drawn quad agree. */",
+        "    vec2 screen = vec2(uv.x, 1.0 - uv.y);",
+        "",
+        "    /* Rectangle: one axis aligned box, sharp inside and blurring outwards",
+        "     * on all four sides. No angle, shift or amount is involved. */",
+        "    if (uTiltMode == 3)",
+        "    {",
+        "        vec2 lo = min(min(uTiltCorners[0], uTiltCorners[1]), min(uTiltCorners[2], uTiltCorners[3]));",
+        "        vec2 hi = max(max(uTiltCorners[0], uTiltCorners[1]), max(uTiltCorners[2], uTiltCorners[3]));",
+        "        float outside = max(max(lo.x - screen.x, screen.x - hi.x), max(lo.y - screen.y, screen.y - hi.y));",
+        "        float raw = max(outside, 0.0) * uResolution.y * 0.1 * uTiltOffset;",
+        "",
+        "        return uMaxRadius * (1.0 - exp(-raw / uMaxRadius));",
+        "    }",
+        "",
+        "    /* Tilt rotates the band around the centre of the frame, so the quad is",
+        "     * sampled in its own turned frame. Shift slides it afterwards. */",
+        "    float a = radians(uTiltAngle);",
+        "    float ca = cos(a);",
+        "    float sa = sin(a);",
+        "    vec2 p = mat2(ca, -sa, sa, ca) * (screen - 0.5 - uTiltShift) + 0.5;",
+        "    float top = edgeDistance(uTiltCorners[0], uTiltCorners[1], p);",
+        "    float bottom = edgeDistance(uTiltCorners[2], uTiltCorners[3], p);",
+        "    float band = min(top, bottom);",
+        "    float raw;",
+        "",
+        "    if (uTiltMode == 0)",
+        "    {",
+        "        /* Keep the strip sharp, blur away from it. */",
+        "        raw = max(-band, 0.0);",
+        "    }",
+        "    else if (uTiltMode == 1)",
+        "    {",
+        "        /* Keep the middle line sharp and blur both ways. */",
+        "        raw = abs(top - bottom) * 0.5;",
+        "    }",
+        "    else",
+        "    {",
+        "        /* Inverse: blur the strip and keep the rest. */",
+        "        raw = max(band, 0.0);",
+        "    }",
+        "",
+        "    raw = raw * uResolution.y * 0.1 * uTiltOffset;",
+        "",
+        "    return uMaxRadius * (1.0 - exp(-raw / uMaxRadius));",
+        "}",
+        "",
+        "/* The one place both models meet: tilt-shift replaces the lens, it does",
+        " * not stack on top of it. */",
+        "float radiusAt(vec2 uv, float depth, float focus)",
+        "{",
+        "    if (uTilt == 1)",
+        "    {",
+        "        return tiltBlur(uv);",
+        "    }",
+        "",
+        "    return blurRadius(depth, focus);",
         "}"
     );
 
@@ -141,7 +248,7 @@ public class DofRenderer
         "        texture(uColor, vUv + vec2( o.x,  o.y)).rgb",
         "    ) * 0.25;",
         "    float focus = max(texture(uFocusTex, vec2(0.5)).r, 0.06);",
-        "    float radius = min(blurRadius(linearDepth(vUv), focus), uMaxRadius);",
+        "    float radius = radiusAt(vUv, linearDepth(vUv), focus);",
         "",
         "    /* Normalised so 8 bits of alpha still resolve the whole range. */",
         "    fragColor = vec4(color, radius / uMaxRadius);",
@@ -153,6 +260,13 @@ public class DofRenderer
      * so a small number of taps yields a smooth disc instead of the visible
      * speckle an unprefiltered spiral leaves when the radius gets big.
      *
+     * <p>Three things keep a large radius from collapsing into a uniform wash.
+     * The centre tap is read at the same prefiltered level as the rest, so the
+     * disc has no sharp ghost in its middle. Every tap derives its own radius
+     * from its own depth instead of the filtered alpha, so two depth layers are
+     * never averaged into one circle. And nearer taps are weighted up, which is
+     * the cheap stand-in for the occlusion a real lens performs.</p>
+     *
      * <p>This is the expensive pass, and the bokeh it produces is low frequency
      * by definition, so it runs at half resolution like the downsample before
      * it. That is a fourfold cut in the number of taps per output pixel, which
@@ -161,11 +275,18 @@ public class DofRenderer
     private static final String GATHER_FRAGMENT_SHADER = String.join("\n",
         "#version 150 core",
         "uniform sampler2D uBlurred;",
+        "uniform sampler2D uDepth;",
+        "uniform sampler2D uFocusTex;",
+        "uniform mat4 uInvProj;",
         "uniform vec2 uTexel;",
+        "uniform vec2 uResolution;",
+        "uniform float uBlur;",
         "uniform float uMaxRadius;",
         "uniform int uTaps;",
         "in vec2 vUv;",
         "out vec4 fragColor;",
+        "",
+        COC_FUNCTIONS,
         "",
         "float hash(vec2 p)",
         "{",
@@ -174,18 +295,22 @@ public class DofRenderer
         "",
         "void main()",
         "{",
-        "    vec4 center = textureLod(uBlurred, vUv, 0.0);",
-        "    /* Radius, in full resolution pixels, of this half resolution texel. */",
-        "    float radius = center.a * uMaxRadius;",
+        "    float focus = max(texture(uFocusTex, vec2(0.5)).r, 0.06);",
+        "    float depth = linearDepth(vUv);",
+        "    float radius = radiusAt(vUv, depth, focus);",
         "    float halfRadius = radius * 0.5;",
         "",
         "    if (halfRadius < 0.35)",
         "    {",
-        "        fragColor = vec4(center.rgb, 1.0);",
+        "        fragColor = vec4(textureLod(uBlurred, vUv, 0.0).rgb, 1.0);",
         "        return;",
         "    }",
         "",
+        "    /* Base level keeps the disc smooth, a shallower level puts the",
+        "     * silhouette of what is being blurred back into it. Sampling only",
+        "     * the deep level is what reads as a layer of cream at big radii. */",
         "    float level = clamp(log2(max(halfRadius, 1.0)) - 1.0, 0.0, 6.0);",
+        "    float detail = max(level - 2.0, 0.0);",
         "    float rot = hash(gl_FragCoord.xy) * 6.2831853;",
         "    vec2 halfTexel = uTexel * 2.0;",
         "    /* The tap count is a setting: a low one leaves visible texture in the",
@@ -195,7 +320,10 @@ public class DofRenderer
         "    int taps = clamp(uTaps, " + DofValues.SAMPLES_MIN + ", MAX_TAPS);",
         "    const float GOLDEN = 2.39996323;",
         "",
-        "    vec3 sum = center.rgb;",
+        "    /* The centre is read at the same prefiltered level as the taps;",
+        "     * reading it sharp would leave a crisp copy of the scene in the",
+        "     * middle of every defocus disc. */",
+        "    vec3 sum = textureLod(uBlurred, vUv, level).rgb;",
         "    float weight = 1.0;",
         "",
         "    for (int i = 0; i < MAX_TAPS; i++)",
@@ -209,14 +337,26 @@ public class DofRenderer
         "        float r = sqrt(fi / float(taps)) * halfRadius;",
         "        float a = fi * GOLDEN + rot;",
         "        vec2 uv = clamp(vUv + vec2(cos(a), sin(a)) * r * halfTexel, vec2(0.0015), vec2(0.9985));",
-        "        vec4 s = textureLod(uBlurred, uv, level);",
+        "        vec3 tap = mix(textureLod(uBlurred, uv, level).rgb, textureLod(uBlurred, uv, detail).rgb, 0.45);",
+        "        float tapDepth = linearDepth(uv);",
         "",
         "        /* A sample only reaches this pixel if its own disc is big enough",
         "         * to cover the distance, which stops a sharp foreground from",
         "         * bleeding into a blurred background and vice versa. */",
-        "        float w = clamp(min(s.a * uMaxRadius * 0.5, halfRadius) - r + 1.0, 0.0, 1.0);",
+        "        float w = clamp(min(radiusAt(uv, tapDepth, focus), radius) * 0.5 - r + 1.0, 0.0, 1.0);",
         "",
-        "        sum += s.rgb * w;",
+        "        /* Nearer surfaces hide farther ones. Without this a foreground",
+        "         * object and the field behind it average into the same mush. */",
+        "        w *= tapDepth < depth * 0.85 ? 2.5 : 1.0;",
+        "",
+        "        /* Bright points keep a visible disc instead of dissolving into",
+        "         * the average, which is what makes defocused lights look like",
+        "         * bokeh and not like a smear. */",
+        "        float lum = dot(tap, vec3(0.2126, 0.7152, 0.0722));",
+        "        float hl = max(lum - 0.6, 0.0);",
+        "        w *= 1.0 + hl * hl * 8.0;",
+        "",
+        "        sum += tap * w;",
         "        weight += w;",
         "    }",
         "",
@@ -248,7 +388,7 @@ public class DofRenderer
         "{",
         "    vec3 sharp = texture(uColor, vUv).rgb;",
         "    float focus = max(texture(uFocusTex, vec2(0.5)).r, 0.06);",
-        "    float radius = min(blurRadius(linearDepth(vUv), focus), uMaxRadius);",
+        "    float radius = radiusAt(vUv, linearDepth(vUv), focus);",
         "",
         "    if (radius < 0.35)",
         "    {",
@@ -443,7 +583,12 @@ public class DofRenderer
 
     /* Gather pass uniforms. */
     private static int guBlurred = -1;
+    private static int guDepth = -1;
+    private static int guFocusTex = -1;
+    private static int guInvProj = -1;
     private static int guTexel = -1;
+    private static int guResolution = -1;
+    private static int guBlur = -1;
     private static int guMaxRadius = -1;
     private static int guTaps = -1;
 
@@ -465,6 +610,20 @@ public class DofRenderer
     private static int duResolution = -1;
     private static int duBlur = -1;
     private static int duMaxRadius = -1;
+
+    /* Tilt-shift uniforms, one slot per program: state, mode, focus enabled,
+     * strength, screen shift and the four band corners (packed as vec2). */
+    private static final int TILT_TILT = 0;
+    private static final int TILT_MODE = 1;
+    private static final int TILT_FOCUS = 2;
+    private static final int TILT_OFFSET = 3;
+    private static final int TILT_SHIFT = 4;
+    private static final int TILT_CORNERS = 5;
+    private static final int TILT_ANGLE = 6;
+    private static final int[] guTilt = {-1, -1, -1, -1, -1, -1, -1};
+    private static final int[] cuTilt = {-1, -1, -1, -1, -1, -1, -1};
+    private static final int[] duTilt = {-1, -1, -1, -1, -1, -1, -1};
+    private static final float[] TILT_CORNERS_SCRATCH = new float[8];
 
     private static int fuDepth = -1;
     private static int fuPrev = -1;
@@ -563,7 +722,13 @@ public class DofRenderer
             }
         }
 
-        if (blur <= 0.0001F)
+        /* Tilt-shift replaces the lens model, so its own strength decides
+         * whether there is anything to do. The rectangle mode always takes
+         * over; the other modes stand down while the lens is focusing on a
+         * clicked point, so point focusing keeps working. */
+        boolean tiltOn = tiltActive();
+
+        if (!tiltOn && blur <= 0.0001F)
         {
             return;
         }
@@ -727,6 +892,7 @@ public class DofRenderer
         GL20.glUniform2f(duResolution, w, h);
         GL20.glUniform1f(duBlur, blur);
         GL20.glUniform1f(duMaxRadius, maxRadius);
+        bindTiltUniforms(duTilt);
 
         GlStateManager._glBindVertexArray(vao);
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
@@ -743,9 +909,15 @@ public class DofRenderer
         GlStateManager._glUseProgram(program);
 
         GL20.glUniform1i(guBlurred, 3);
+        GL20.glUniform1i(guDepth, 1);
+        GL20.glUniform1i(guFocusTex, 2);
+        GL20.glUniformMatrix4fv(guInvProj, false, matrix);
         GL20.glUniform2f(guTexel, 1F / w, 1F / h);
+        GL20.glUniform2f(guResolution, w, h);
+        GL20.glUniform1f(guBlur, blur);
         GL20.glUniform1f(guMaxRadius, maxRadius);
         GL20.glUniform1i(guTaps, Math.max(DofValues.SAMPLES_MIN, Math.min(DofState.samples, DofValues.SAMPLES_MAX)));
+        bindTiltUniforms(guTilt);
 
         GlStateManager._glBindVertexArray(vao);
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
@@ -773,6 +945,7 @@ public class DofRenderer
         GL20.glUniform2f(cuResolution, w, h);
         GL20.glUniform1f(cuBlur, blur);
         GL20.glUniform1f(cuMaxRadius, maxRadius);
+        bindTiltUniforms(cuTilt);
 
         GlStateManager._glBindVertexArray(vao);
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
@@ -818,6 +991,92 @@ public class DofRenderer
         if (blend) GlStateManager._enableBlend(); else GlStateManager._disableBlend();
         if (cull) GlStateManager._enableCull(); else GlStateManager._disableCull();
         if (scissor) GlStateManager._enableScissorTest(); else GlStateManager._disableScissorTest();
+    }
+
+    /** Fetches the tilt uniforms of a blur program. */
+    private static void loadTiltUniforms(int program, int[] out)
+    {
+        out[TILT_TILT] = GL20.glGetUniformLocation(program, "uTilt");
+        out[TILT_MODE] = GL20.glGetUniformLocation(program, "uTiltMode");
+        out[TILT_FOCUS] = GL20.glGetUniformLocation(program, "uTiltFocus");
+        out[TILT_OFFSET] = GL20.glGetUniformLocation(program, "uTiltOffset");
+        out[TILT_SHIFT] = GL20.glGetUniformLocation(program, "uTiltShift");
+        out[TILT_CORNERS] = GL20.glGetUniformLocation(program, "uTiltCorners");
+        out[TILT_ANGLE] = GL20.glGetUniformLocation(program, "uTiltAngle");
+    }
+
+    /**
+     * Whether tilt-shift is currently driving the defocus.
+     *
+     * <p>The rectangle mode is the simple one and always wins, because there is
+     * nothing else to set. The other modes give way while the lens is in point
+     * focus mode: taking over there would leave every click on the preview
+     * without any visible effect.</p>
+     */
+    private static boolean tiltActive()
+    {
+        if (!DofState.tilt)
+        {
+            return false;
+        }
+
+        boolean rect = DofState.tiltMode == DofValues.TILT_MODE_RECT;
+
+        if (!rect && (!DofState.tiltFocus || DofState.mode == DofValues.MODE_POINT))
+        {
+            return false;
+        }
+
+        return tiltStrength() > 0.0001F;
+    }
+
+    /**
+     * The blur amount the tilt pass should use. The rectangle mode has no
+     * amount control, so it runs at full clip strength instead of inheriting a
+     * value the user cannot see.
+     */
+    private static float tiltStrength()
+    {
+        if (!DofState.tilt)
+        {
+            return 0F;
+        }
+
+        if (DofState.tiltMode == DofValues.TILT_MODE_RECT)
+        {
+            return DofState.strength;
+        }
+
+        return DofState.tiltOffset * DofState.strength;
+    }
+
+    /**
+     * Uploads the tilt state to one program. The offset carries the clip's
+     * strength envelope, so a faded clip fades the band with it.
+     */
+    private static void bindTiltUniforms(int[] loc)
+    {
+        GL20.glUniform1i(loc[TILT_TILT], tiltActive() ? 1 : 0);
+        GL20.glUniform1i(loc[TILT_MODE], DofState.tiltMode);
+        GL20.glUniform1i(loc[TILT_FOCUS], DofState.tiltFocus ? 1 : 0);
+        GL20.glUniform1f(loc[TILT_OFFSET], tiltStrength());
+        GL20.glUniform2f(
+            loc[TILT_SHIFT],
+            DofState.tiltShift ? DofState.tiltShiftX : 0F,
+            DofState.tiltShift ? DofState.tiltShiftY : 0F
+        );
+        GL20.glUniform1f(loc[TILT_ANGLE], DofState.tiltAngle);
+
+        TILT_CORNERS_SCRATCH[0] = DofState.tiltX0;
+        TILT_CORNERS_SCRATCH[1] = DofState.tiltY0;
+        TILT_CORNERS_SCRATCH[2] = DofState.tiltX1;
+        TILT_CORNERS_SCRATCH[3] = DofState.tiltY1;
+        TILT_CORNERS_SCRATCH[4] = DofState.tiltX2;
+        TILT_CORNERS_SCRATCH[5] = DofState.tiltY2;
+        TILT_CORNERS_SCRATCH[6] = DofState.tiltX3;
+        TILT_CORNERS_SCRATCH[7] = DofState.tiltY3;
+
+        GL20.glUniform2fv(loc[TILT_CORNERS], TILT_CORNERS_SCRATCH);
     }
 
     /**
@@ -1030,9 +1289,15 @@ public class DofRenderer
         }
 
         guBlurred = GL20.glGetUniformLocation(program, "uBlurred");
+        guDepth = GL20.glGetUniformLocation(program, "uDepth");
+        guFocusTex = GL20.glGetUniformLocation(program, "uFocusTex");
+        guInvProj = GL20.glGetUniformLocation(program, "uInvProj");
         guTexel = GL20.glGetUniformLocation(program, "uTexel");
+        guResolution = GL20.glGetUniformLocation(program, "uResolution");
+        guBlur = GL20.glGetUniformLocation(program, "uBlur");
         guMaxRadius = GL20.glGetUniformLocation(program, "uMaxRadius");
         guTaps = GL20.glGetUniformLocation(program, "uTaps");
+        loadTiltUniforms(program, guTilt);
 
         compositeProgram = createProgram(COMPOSITE_FRAGMENT_SHADER, "composite");
 
@@ -1052,6 +1317,7 @@ public class DofRenderer
         cuResolution = GL20.glGetUniformLocation(compositeProgram, "uResolution");
         cuBlur = GL20.glGetUniformLocation(compositeProgram, "uBlur");
         cuMaxRadius = GL20.glGetUniformLocation(compositeProgram, "uMaxRadius");
+        loadTiltUniforms(compositeProgram, cuTilt);
 
         dofProgram = createProgram(DOWNSAMPLE_FRAGMENT_SHADER, "downsample");
 
@@ -1071,6 +1337,7 @@ public class DofRenderer
         duResolution = GL20.glGetUniformLocation(dofProgram, "uResolution");
         duBlur = GL20.glGetUniformLocation(dofProgram, "uBlur");
         duMaxRadius = GL20.glGetUniformLocation(dofProgram, "uMaxRadius");
+        loadTiltUniforms(dofProgram, duTilt);
 
         vao = GL30.glGenVertexArrays();
 

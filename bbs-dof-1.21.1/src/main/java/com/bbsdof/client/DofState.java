@@ -60,6 +60,27 @@ public class DofState
     /** True while the followed actor is out of frame or not drawn. */
     public static boolean entityLost;
 
+    /* Tilt-shift. When `tilt` is on the band replaces the lens model entirely:
+     * the radius comes from the screen-space distance to the band, not from
+     * depth. The corners are the quad the preview lets the user drag. */
+    public static boolean tilt;
+    public static int tiltMode;
+    public static float tiltOffset;
+    public static boolean tiltShift;
+    public static boolean tiltFocus;
+    public static boolean tiltShow;
+    public static float tiltShiftX;
+    public static float tiltShiftY;
+    public static float tiltAngle;
+    public static float tiltX0;
+    public static float tiltY0;
+    public static float tiltX1;
+    public static float tiltY1;
+    public static float tiltX2;
+    public static float tiltY2;
+    public static float tiltX3;
+    public static float tiltY3;
+
     /** Bumped whenever the bound clip changes, so the focus pass can snap instead of easing. */
     public static int generation;
 
@@ -82,6 +103,23 @@ public class DofState
         entityId = "";
         entitySeen = "";
         entityLost = false;
+        tilt = false;
+        tiltMode = DofValues.DEFAULT_TILT_MODE;
+        tiltOffset = DofValues.DEFAULT_TILT_OFFSET;
+        tiltShift = false;
+        tiltFocus = true;
+        tiltShow = true;
+        tiltShiftX = 0F;
+        tiltShiftY = 0F;
+        tiltAngle = DofValues.DEFAULT_TILT_ANGLE;
+        tiltX0 = DofValues.DEFAULT_TILT_X0;
+        tiltY0 = DofValues.DEFAULT_TILT_Y0;
+        tiltX1 = DofValues.DEFAULT_TILT_X1;
+        tiltY1 = DofValues.DEFAULT_TILT_Y1;
+        tiltX2 = DofValues.DEFAULT_TILT_X2;
+        tiltY2 = DofValues.DEFAULT_TILT_Y2;
+        tiltX3 = DofValues.DEFAULT_TILT_X3;
+        tiltY3 = DofValues.DEFAULT_TILT_Y3;
     }
 
     /**
@@ -111,7 +149,7 @@ public class DofState
      * envelope factor wins; a different clip always replaces the previous one
      * so a switch mid-transition is picked up immediately.
      */
-    public static void bind(Clip candidate, float factor, int mode, float focusDistance, float focusSpeed, float blur, int samples, float pointU, float pointV, boolean track, boolean pointSet, float pointX, float pointY, float pointZ, String entityId)
+    public static void bind(Clip candidate, float factor, int mode, float focusDistance, float focusSpeed, float blur, int samples, float pointU, float pointV, boolean track, boolean pointSet, float pointX, float pointY, float pointZ, String entityId, boolean tilt, int tiltMode, float tiltOffset, boolean tiltShift, boolean tiltFocus, boolean tiltShow, float tiltShiftX, float tiltShiftY, float tiltAngle, float[] corners)
     {
         factor = Math.max(0F, Math.min(factor, 1F));
 
@@ -142,6 +180,28 @@ public class DofState
             DofState.pointY = pointY;
             DofState.pointZ = pointZ;
             DofState.entityId = entityId == null ? "" : entityId;
+
+            DofState.tilt = tilt;
+            DofState.tiltMode = tiltMode;
+            DofState.tiltOffset = tiltOffset;
+            DofState.tiltShift = tiltShift;
+            DofState.tiltFocus = tiltFocus;
+            DofState.tiltShow = tiltShow;
+            DofState.tiltShiftX = tiltShiftX;
+            DofState.tiltShiftY = tiltShiftY;
+            DofState.tiltAngle = tiltAngle;
+
+            if (corners != null && corners.length >= 8)
+            {
+                DofState.tiltX0 = corners[0];
+                DofState.tiltY0 = corners[1];
+                DofState.tiltX1 = corners[2];
+                DofState.tiltY1 = corners[3];
+                DofState.tiltX2 = corners[4];
+                DofState.tiltY2 = corners[5];
+                DofState.tiltX3 = corners[6];
+                DofState.tiltY3 = corners[7];
+            }
         }
     }
 }

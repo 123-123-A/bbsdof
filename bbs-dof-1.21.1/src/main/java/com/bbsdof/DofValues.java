@@ -34,6 +34,35 @@ public class DofValues
      * reordering the replay list; an empty id means "no entity". */
     public static final String ENTITY_ID = "bbsdof:entity_id";
 
+    /* Tilt-shift. When on it takes the defocus over from the lens model: the
+     * blur is decided by a screen-space band whose two edges are the quad the
+     * user drags on the preview, not by the distance to the focus plane. */
+    public static final String TILT = "bbsdof:tilt";
+    public static final String TILT_MODE = "bbsdof:tilt_mode";
+    public static final String TILT_OFFSET = "bbsdof:tilt_offset";
+    public static final String TILT_SHIFT = "bbsdof:tilt_shift";
+    public static final String TILT_FOCUS = "bbsdof:tilt_focus";
+    public static final String TILT_SHOW = "bbsdof:tilt_show";
+    public static final String TILT_SHIFT_X = "bbsdof:tilt_shift_x";
+    public static final String TILT_SHIFT_Y = "bbsdof:tilt_shift_y";
+
+    /* Tilt: rotation of the band around the centre of the frame, in degrees.
+     * This is the lens' tilt axis, which tips the sharp plane instead of
+     * sliding it. */
+    public static final String TILT_ANGLE = "bbsdof:tilt_angle";
+
+    /* The four corners of the band, in preview space (0..1, origin top left),
+     * in the order top left, top right, bottom right, bottom left. They are
+     * kept as separate values so the preview can drag each one on its own. */
+    public static final String TILT_X0 = "bbsdof:tilt_x0";
+    public static final String TILT_Y0 = "bbsdof:tilt_y0";
+    public static final String TILT_X1 = "bbsdof:tilt_x1";
+    public static final String TILT_Y1 = "bbsdof:tilt_y1";
+    public static final String TILT_X2 = "bbsdof:tilt_x2";
+    public static final String TILT_Y2 = "bbsdof:tilt_y2";
+    public static final String TILT_X3 = "bbsdof:tilt_x3";
+    public static final String TILT_Y3 = "bbsdof:tilt_y3";
+
     /** Group holding the keyframe channels, added as a child of the clip. */
     public static final String TRACKS = "bbsdof:tracks";
 
@@ -42,7 +71,6 @@ public class DofValues
     public static final String TRACK_BLUR = "blur";
     public static final String TRACK_SAMPLES = "samples";
     public static final String TRACK_FOCUS_DISTANCE = "focus_distance";
-    public static final String TRACK_FOCUS_MODE = "focus_mode";
     public static final String TRACK_FOCUS_SPEED = "focus_speed";
 
     /* Focus modes, in the order the panel lists them. Only the manual mode uses
@@ -96,4 +124,44 @@ public class DofValues
      * in the top left corner of the frame. */
     public static final float POINT_MIN = 0F;
     public static final float POINT_MAX = 1F;
+
+    /* What the band edge means. BAND keeps the strip between the two dragged
+     * edges sharp, AXIS keeps the line halfway between them sharp, INVERSE
+     * flips it so the strip is the blurred part. */
+    public static final int TILT_MODE_BAND = 0;
+    public static final int TILT_MODE_AXIS = 1;
+    public static final int TILT_MODE_INVERSE = 2;
+    /* The no-frills mode: one axis aligned rectangle, sharp inside and blur
+     * growing outwards from its edges. It ignores the tilt angle, the lens
+     * shift and the amount, so dragging the rectangle is the only thing there
+     * is to do. */
+    public static final int TILT_MODE_RECT = 3;
+    public static final int TILT_MODE_LAST = TILT_MODE_RECT;
+    public static final int DEFAULT_TILT_MODE = TILT_MODE_BAND;
+
+    /* How hard the band pushes the defocus, as a multiplier. 1 is the everyday
+     * tilt-shift look; small values give a hint of blur, large ones a miniature
+     * that is only sharp in the middle. */
+    public static final float TILT_OFFSET_MIN = 0F;
+    public static final float TILT_OFFSET_MAX = 10F;
+    public static final float DEFAULT_TILT_OFFSET = 1F;
+
+    /* Screen-space shift of the band, in fractions of the frame. */
+    public static final float TILT_SHIFT_MIN = -1F;
+    public static final float TILT_SHIFT_MAX = 1F;
+
+    /* Tilt rotation, in degrees around the centre of the frame. */
+    public static final float TILT_ANGLE_MIN = -90F;
+    public static final float TILT_ANGLE_MAX = 90F;
+    public static final float DEFAULT_TILT_ANGLE = 0F;
+
+    /* Defaults put a horizontal band across the middle of the frame. */
+    public static final float DEFAULT_TILT_X0 = 0F;
+    public static final float DEFAULT_TILT_Y0 = 0.38F;
+    public static final float DEFAULT_TILT_X1 = 1F;
+    public static final float DEFAULT_TILT_Y1 = 0.38F;
+    public static final float DEFAULT_TILT_X2 = 1F;
+    public static final float DEFAULT_TILT_Y2 = 0.62F;
+    public static final float DEFAULT_TILT_X3 = 0F;
+    public static final float DEFAULT_TILT_Y3 = 0.62F;
 }

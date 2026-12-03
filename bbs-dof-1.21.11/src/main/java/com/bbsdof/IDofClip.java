@@ -44,4 +44,38 @@ public interface IDofClip
 
     /** The keyframe channels that can drive the values above, or null. */
     DofTracks dofTracks();
+
+    ValueBoolean dofTilt();
+
+    ValueInt dofTiltMode();
+
+    ValueFloat dofTiltOffset();
+
+    ValueBoolean dofTiltShift();
+
+    ValueBoolean dofTiltFocus();
+
+    ValueBoolean dofTiltShow();
+
+    ValueFloat dofTiltShiftX();
+
+    ValueFloat dofTiltShiftY();
+
+    ValueFloat dofTiltAngle();
+
+    ValueFloat dofTiltX0();
+
+    ValueFloat dofTiltY0();
+
+    ValueFloat dofTiltX1();
+
+    ValueFloat dofTiltY1();
+
+    ValueFloat dofTiltX2();
+
+    ValueFloat dofTiltY2();
+
+    ValueFloat dofTiltX3();
+
+    ValueFloat dofTiltY3();
 }
